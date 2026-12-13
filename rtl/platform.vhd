@@ -446,6 +446,7 @@ begin
     signal m62_vscroll2 : std_logic_vector(15 downto 0);
     signal m62_topbottom_mask: std_logic;
     signal m62_flip     : std_logic;
+    signal m62_flip_eff : std_logic;
     signal scrollram_d_o  : std_logic_vector(15 downto 0);
     signal scrollram_wr   : std_logic;
   begin
@@ -563,12 +564,19 @@ begin
         end if;
       end if; -- rising_edge(clk_sys)
     end process;
-    graphics_o.bit16(0) <= scrollram_d_o when hwsel = HW_HORIZON else m62_hscroll;
+    -- Lode Runner IV, Kid Niki and Youjyuden write their scroll 4 lower when
+    -- the screen is flipped (-2 instead of 2 at rest): on their boards the
+    -- background comes out 2 pixels late whichever way the counters run
+    graphics_o.bit16(0) <= scrollram_d_o when hwsel = HW_HORIZON else
+      m62_hscroll + 4 when m62_flip_eff = '1' and
+        (hwsel = HW_LDRUN4 or hwsel = HW_KIDNIKI or hwsel = HW_YOUJYUDN) else
+      m62_hscroll;
     graphics_o.bit16(1) <= m62_vscroll;
     graphics_o.bit16(2) <= m62_vscroll2;
     graphics_o.bit16(3)(0) <= m62_topbottom_mask;
     -- the Flip Screen DIP (DSW2 bit 0, active low) inverts the flip in hardware
-    graphics_o.bit16(3)(1) <= m62_flip xor not inputs_i(4).d(0);
+    m62_flip_eff <= m62_flip xor not inputs_i(4).d(0);
+    graphics_o.bit16(3)(1) <= m62_flip_eff;
   end block BLK_SCROLL;
 
 

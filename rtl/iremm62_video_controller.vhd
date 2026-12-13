@@ -20,7 +20,6 @@ entity iremm62_video_controller is
     topbottom_mask: in std_logic;
     flip          : in std_logic;
     y_raw         : out std_logic_vector(10 downto 0);
-    video_ctl_spr_o : out from_VIDEO_CTL_t;
 
     -- control signals (out)
     video_ctl_o   : out from_VIDEO_CTL_t;
@@ -49,9 +48,12 @@ architecture SYN of iremm62_video_controller is
   signal vblank                 : std_logic;
 
   -- screen flip: the picture is turned over in both axes. Vertically the
-  -- line counter given to the tilemaps and sprites runs backwards;
-  -- horizontally each line goes through a line buffer and is read out
-  -- backwards one line later (so the lines are rendered one line ahead).
+  -- line counter given to the tilemaps and sprites runs backwards, as on
+  -- the board; horizontally each line goes through a line buffer and is
+  -- read out backwards one line later (so lines are rendered a line ahead).
+  -- The sprites get the same reversed counter as the tilemaps. They are
+  -- prepared a line ahead, which puts them two lines off, as on the
+  -- board: every M62 game writes its sprites two lines lower when flipped.
   type line_buf_t is array (0 to 1023) of std_logic_vector(29 downto 0);
   signal line_buf               : line_buf_t;
   signal lb_bank                : std_logic := '0';
@@ -164,8 +166,9 @@ begin
   hblank <= hblank2 when hwsel = HW_KIDNIKI else hblank1;
 
   -- position in the line (0 at hcnt 080) and its mirror about the visible part
+  -- (visible: 080-17F low res, 080-1FF high res, 088-207 Kid Niki)
   hpos    <= resize(hcnt - 16#80#, 9);
-  hmirror <= to_unsigned(16#08D#, 9) - hpos - 1 when hwsel = HW_KIDNIKI else
+  hmirror <= to_unsigned(16#08F#, 9) - hpos - 1 when hwsel = HW_KIDNIKI else
              to_unsigned(16#07F#, 9) - hpos - 1 when hires = '1' else
              to_unsigned(16#1FF#, 9) - hpos - 1;
   lb_wa <= lb_bank & hpos;
@@ -196,16 +199,6 @@ begin
   video_ctl_o.x <= '0'&std_logic_vector(hcnt);
   video_ctl_o.y <= "00"&std_logic_vector(vflip) when flip_l = '1' else "00"&std_logic_vector(vcnt);
   y_raw <= "00"&std_logic_vector(vcnt);
-  -- sprites are worked out a line ahead into their line buffer, so when the
-  -- lines run backwards they are given the line two above
-  video_ctl_spr_o.stb <= '1';
-  video_ctl_spr_o.x <= '0'&std_logic_vector(hcnt);
-  video_ctl_spr_o.y <= "00"&std_logic_vector(vflip - 2) when flip_l = '1' else "00"&std_logic_vector(vcnt);
-  video_ctl_spr_o.hblank <= hblank;
-  video_ctl_spr_o.vblank <= vblank;
-  video_ctl_spr_o.clk <= clk;
-  video_ctl_spr_o.clk_ena <= clk_ena;
-  video_ctl_spr_o.video_h_offset <= 0;
   -- blank signal goes to tilemap/spritectl
   video_ctl_o.hblank <= hblank;
   video_ctl_o.vblank <= vblank;

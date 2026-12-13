@@ -152,6 +152,8 @@ begin
           x := unsigned(reg_i.x) + 256 - 64 + PACE_VIDEO_PIPELINE_DELAY + 1;
           if hwsel /= HW_KIDNIKI then x:=x-8; end if;
           if hires = '0' then x := x - 64; end if;
+          -- Spelunker II writes its sprites 2 pixels lower when the screen is flipped
+          if hwsel = HW_SPELUNK2 and graphics_i.bit16(3)(1) = '1' then x := x + 2; end if;
 
           if x = unsigned(video_ctl.x) then
               xMat := true;
